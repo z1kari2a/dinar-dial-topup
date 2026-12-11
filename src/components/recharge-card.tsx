@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { type FormEvent, type ReactNode, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Loader2, PhoneIncoming, Smartphone, Sparkles, Zap } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { phoneOffers } from "@/lib/sofizpay.functions";
@@ -31,6 +31,10 @@ export function RechargeCard() {
 
   const [attempt, setAttempt] = useState(0);
   const [planQuery, setPlanQuery] = useState("");
+  const deferredQuery = useDeferredValue(planQuery);
+  // Sort once per result and keep a lowercase search key, so typing only filters.
+  const sortedPlans = useMemo(() => (plans?.list ?? []).map((p) => ({ ...p, key: `${p.name} ${p.amount}`.toLowerCase() })).sort((a, b) => a.amount - b.amount), [plans?.list]);
+  const shownPlans = useMemo(() => { const q = deferredQuery.trim().toLowerCase(); return q ? sortedPlans.filter((p) => p.key.includes(q)) : sortedPlans; }, [sortedPlans, deferredQuery]);
   const [tab, setTab] = useState<"flexy" | "plans">("flexy");
 
   // Prefetch quietly as soon as the number is complete; results for an edited number are ignored.
@@ -150,7 +154,8 @@ export function RechargeCard() {
                     {plans.list.length > 6 && (
                       <input type="search" value={planQuery} onChange={(e) => setPlanQuery(e.target.value)} placeholder="ابحث عن باقة أو سعر" aria-label="ابحث في عروض الرقم" className="col-span-2 h-10 rounded-xl border border-input bg-card px-3 text-sm outline-hidden focus:border-ring" />
                     )}
-                    {[...plans.list].sort((a, b) => a.amount - b.amount).filter((p) => !planQuery.trim() || `${p.name} ${p.amount}`.toLowerCase().includes(planQuery.trim().toLowerCase())).map((p) => (
+                    {shownPlans.length === 0 && <p className="col-span-2 text-sm text-muted-foreground">لا توجد باقة تطابق البحث</p>}
+                    {shownPlans.map((p) => (
                       <button key={p.name} type="button" role="radio" aria-checked={offer === p.name} onClick={() => { setOffer(p.name); setAmount(String(p.amount)); }} className={cn("min-w-0 rounded-xl border p-2.5 text-start transition-colors", offer === p.name ? "border-primary bg-primary-soft" : "border-border bg-card hover:bg-muted")}>
                         <span dir="ltr" className="block truncate text-sm font-semibold">{p.name}</span>
                         <span className="text-xs tabular-nums text-muted-foreground">{p.amount} دج</span>
