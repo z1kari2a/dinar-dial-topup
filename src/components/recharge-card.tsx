@@ -150,15 +150,15 @@ export function RechargeCard() {
                   <button type="button" onClick={() => setAttempt((n) => n + 1)} className="text-sm font-semibold text-primary hover:underline">إعادة المحاولة</button>
                 )}
                 {plans && plans.list.length > 0 && (
-                  <div role="radiogroup" aria-label="عروض الرقم" className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto">
+                  <div role="radiogroup" aria-label="عروض الرقم" className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto rounded-2xl border border-border bg-muted/40 p-2">
                     {plans.list.length > 6 && (
                       <input type="search" value={planQuery} onChange={(e) => setPlanQuery(e.target.value)} placeholder="ابحث عن باقة أو سعر" aria-label="ابحث في عروض الرقم" className="col-span-2 h-10 rounded-xl border border-input bg-card px-3 text-sm outline-hidden focus:border-ring" />
                     )}
                     {shownPlans.length === 0 && <p className="col-span-2 text-sm text-muted-foreground">لا توجد باقة تطابق البحث</p>}
                     {shownPlans.map((p) => (
-                      <button key={p.name} type="button" role="radio" aria-checked={offer === p.name} onClick={() => { setOffer(p.name); setAmount(String(p.amount)); }} className={cn("min-w-0 rounded-xl border p-2.5 text-start transition-colors", offer === p.name ? "border-primary bg-primary-soft" : "border-border bg-card hover:bg-muted")}>
-                        <span dir="ltr" className="block truncate text-sm font-semibold">{p.name}</span>
-                        <span className="text-xs tabular-nums text-muted-foreground">{p.amount} دج</span>
+                      <button key={p.name} type="button" role="radio" aria-checked={offer === p.name} onClick={() => { setOffer(p.name); setAmount(String(p.amount)); }} className={cn("flex min-h-12 min-w-0 flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-center shadow-xs transition-colors", offer === p.name ? "border-primary bg-primary-soft ring-2 ring-primary/30" : "border-border bg-card hover:bg-muted")}>
+                        <span dir="ltr" className="block w-full truncate text-[13px] font-semibold leading-tight">{p.name}</span>
+                        <span className="text-[11px] tabular-nums text-muted-foreground"><span dir="ltr">{p.amount}</span> دج</span>
                       </button>
                     ))}
                   </div>
