@@ -54,7 +54,7 @@ export function CustomerGamesSection({ rates, rules, preview = false }: { rates:
       )}
 
       {catalog.isPending ? (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">{[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-28 rounded-2xl" />)}</div>
+        <div className="mt-4 grid grid-cols-3 gap-2.5">{[0, 1, 2].map((item) => <Skeleton key={item} className="h-28 rounded-2xl" />)}</div>
       ) : catalog.isError ? (
         <p role="alert" className="mt-4 rounded-2xl bg-destructive/10 p-4 text-sm text-destructive">{customerRejection(catalog.error)}</p>
       ) : !catalog.data?.enabled ? (
@@ -65,16 +65,16 @@ export function CustomerGamesSection({ rates, rules, preview = false }: { rates:
           {shown.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">{groups.length === 0 ? "لا توجد باقات متاحة الآن." : "لا توجد لعبة أو تطبيق بهذا الاسم."}</p>
           ) : (
-            <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {(preview ? shown.slice(0, 4) : shown).map((group) => {
+            <ul className={cn("mt-4 gap-2.5", preview ? "-mx-1 flex snap-x overflow-x-auto px-1 pb-2 [&>li]:w-28 [&>li]:shrink-0 [&>li]:snap-start" : "grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5")}>
+              {shown.map((group) => {
                 const cheapest = group.items[0];
                 return (
                   <li key={group.name}>
-                    <button type="button" onClick={() => setOpenGroup(group.name)} className="group flex h-full w-full flex-col items-center gap-3 rounded-3xl border bg-card p-4 text-center transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-md">
-                      <ProductFamilyLogo name={group.name} className="size-20 rounded-3xl" />
-                      <span dir="auto" className="line-clamp-2 min-h-10 text-sm font-bold leading-5">{group.name}</span>
-                      <span className="text-xs text-muted-foreground">{group.items.length} {group.items.length === 1 ? "عرض" : "عروض"}</span>
-                      {cheapest && <span className="rounded-full bg-primary-soft px-3 py-1 text-xs text-primary">من <span dir="ltr" className="font-bold tabular-nums">{money.format(Number(cheapest.price))}</span> دج</span>}
+                    <button type="button" onClick={() => setOpenGroup(group.name)} className="group flex h-full w-full flex-col items-center gap-1.5 rounded-2xl border bg-card p-2.5 text-center shadow-xs transition-all hover:-translate-y-0.5 hover:border-primary hover:shadow-md">
+                      <ProductFamilyLogo name={group.name} className="size-12 rounded-2xl" />
+                      <span dir="auto" className="line-clamp-2 min-h-8 text-xs font-bold leading-4">{group.name}</span>
+                      {cheapest && <span className="rounded-full bg-primary-soft px-2 py-0.5 text-[10px] text-primary">من <span dir="ltr" className="font-bold tabular-nums">{money.format(Number(cheapest.price))}</span> دج</span>}
+                      <span className="text-[10px] text-muted-foreground">{group.items.length} {group.items.length === 1 ? "عرض" : "عروض"}</span>
                     </button>
                   </li>
                 );

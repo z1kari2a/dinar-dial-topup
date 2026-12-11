@@ -42,6 +42,13 @@ const customerNav = [
   { to: "/my/profile", label: "حسابي", icon: UserRound },
 ] as const;
 
+/** Customer phone tab bar: recharge is the raised centre button; the account lives in the profile menu. */
+const customerTabs = [
+  { to: "/my/catalog", label: "الألعاب", icon: Gamepad2 },
+  { to: "/my", label: "الشحن", icon: Smartphone },
+  { to: "/my/history", label: "سجلي", icon: History },
+] as const;
+
 /** Phone tab bar: the home screen (with direct recharge) sits in the middle. */
 const tabs = [
   { to: "/dashboard", label: "الرئيسية", icon: Home },
@@ -120,30 +127,37 @@ function AdminLayout() {
                 <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Activity className="size-4.5" /></span>
                 <span className="truncate font-bold">{brand.name}</span>
               </div>
-              <Sheet>
-                <SheetTrigger aria-label="القائمة" className="inline-flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Menu className="size-5" /></SheetTrigger>
-                <SheetContent side="right" className="w-72 p-0">
-                  <SheetTitle className="px-5 pt-6">{brand.name}</SheetTitle>
-                  <div className="mx-4 mt-4 rounded-2xl bg-primary-soft p-4"><p className="text-xs text-muted-foreground">رصيدك</p><p className="mt-1 text-xl font-bold tabular-nums text-primary"><span dir="ltr">{customer.data.customer.balance.toFixed(2)}</span> دج</p></div>
-                  <nav aria-label="قائمة الحساب" className="mt-4 flex flex-col gap-1 px-3">
-                    {customerNav.map(({ to, label, icon: Icon }) => (
-                      <SheetClose key={to} asChild><Link to={to} activeOptions={{ exact: to === "/my" }} className="flex items-center gap-3 rounded-2xl px-4 py-3 text-sm hover:bg-muted" activeProps={{ className: "bg-primary-soft !text-primary font-semibold" }}><Icon className="size-5" />{label}</Link></SheetClose>
-                    ))}
-                    <button onClick={signOut} className="mt-2 flex items-center gap-3 rounded-2xl px-4 py-3 text-sm text-destructive hover:bg-destructive/10"><LogOut className="size-5" />تسجيل الخروج</button>
-                  </nav>
-                </SheetContent>
-              </Sheet>
+              <DropdownMenu dir="rtl">
+                <DropdownMenuTrigger aria-label="الملف الشخصي" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary ring-offset-2 focus-visible:ring-2 focus-visible:ring-ring">
+                  <span dir="ltr">{(user.email ?? "?").slice(0, 2).toUpperCase()}</span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-60">
+                  <DropdownMenuLabel className="truncate font-normal text-muted-foreground" dir="ltr">{user.email}</DropdownMenuLabel>
+                  <DropdownMenuLabel className="font-normal">رصيدك: <span dir="ltr" className="font-bold tabular-nums text-primary">{customer.data.customer.balance.toFixed(2)}</span> دج</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild><Link to="/my/profile" className="gap-2"><UserRound className="size-4" />حسابي</Link></DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => void signOut()} className="gap-2 text-destructive focus:text-destructive"><LogOut className="size-4" />تسجيل الخروج</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </header>
-          <main className="px-4 pt-5 pb-28 md:px-8 md:py-8">
+          <main className="px-4 pt-5 pb-32 md:px-8 md:py-8">
             <div className="mx-auto max-w-5xl"><Outlet /></div>
           </main>
         </div>
-        <nav aria-label="حساب العميل" className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-          <div className="mx-auto flex max-w-md">
-            {customerNav.map(({ to, label, icon: Icon }) => (
-              <Link key={to} to={to} activeOptions={{ exact: to === "/my" }} className="flex flex-1 flex-col items-center gap-1 py-2 text-xs text-muted-foreground" activeProps={{ className: "!text-primary font-semibold" }}><Icon className="size-5" />{label}</Link>
-            ))}
+        <nav aria-label="حساب العميل" className="fixed inset-x-3 bottom-3 z-30 mb-[env(safe-area-inset-bottom)] rounded-3xl border bg-card/95 shadow-lg backdrop-blur-md md:hidden">
+          <div className="mx-auto grid max-w-md grid-cols-3 items-end">
+            {customerTabs.map(({ to, label, icon: Icon }) =>
+              to === "/my" ? (
+                <Link key={to} to={to} aria-label={label} activeOptions={{ exact: true }} className="flex flex-col items-center gap-1 pb-2 text-xs font-semibold text-primary">
+                  <span className="-mt-6 inline-flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background"><Icon className="size-6" /></span>
+                  {label}
+                </Link>
+              ) : (
+                <Link key={to} to={to} className="flex flex-col items-center gap-1 py-2.5 text-xs text-muted-foreground" activeProps={{ className: "!text-primary font-semibold" }}><Icon className="size-5" />{label}</Link>
+              ),
+            )}
           </div>
         </nav>
       </div>

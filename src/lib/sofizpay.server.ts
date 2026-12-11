@@ -1,4 +1,4 @@
-import { actualStatus, redact, isFinal, postOutcome, profitFor, phoneOffersFrom, streamResult, type PhoneOffer, type Transaction } from './sofizpay';
+import { lineOnlyOffers, actualStatus, redact, isFinal, postOutcome, profitFor, phoneOffersFrom, streamResult, type PhoneOffer, type Transaction } from './sofizpay';
 import type { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
 import { extractFailureReason } from './customer-messages';
@@ -116,9 +116,10 @@ export async function lookupPhoneOffers(db:DB,phone:string) {
   if(!r.ok) {
     // The operator's offer service sometimes does not answer in time (e.g. "Request timeout - no response received from WebSocket").
     const busy=/timeout|websocket|انتهاء المهلة|انقطاع/i.test(r.message??'');
-    return {ok:false as const,message:busy?'شبكة المتعامل لم تردّ في الوقت المحدد؛ أعد المحاولة بعد قليل':'تعذر جلب عروض هذا الرقم الآن؛ أعد المحاولة',offers:[] as PhoneOffer[]};
+    return {ok:false as const,message:busy?'شبكة المتعامل لم تردّ في الوقت المحدد؛ أعد المحاولة بعد قليل':'تعذر جلب عروض هذا الرقم الآن؛ أعد المحاولة',offers:[] as PhoneOffer[],extras:[] as string[]};
   }
-  return {ok:true as const,message:null,offers:phoneOffersFrom(r.body)};
+  const offers=phoneOffersFrom(r.body);
+  return {ok:true as const,message:null,offers,extras:lineOnlyOffers(r.body,offers)};
 }
 export type OrderInput={internalId:string;phone:string;operator:string;amount:number;offer:string;serviceType?:'phone'|'internet'|'game'|'bill';targetField?:'phone'|'playerId';extraFields?:Record<string,unknown>};
 /** One paid order, for the admin or for a customer: reserve the id, charge the customer in full, POST once, never retry. */

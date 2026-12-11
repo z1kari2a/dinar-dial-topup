@@ -206,4 +206,18 @@ export function phoneOffersFrom(data: unknown): PhoneOffer[] {
     return name && Number.isFinite(amount) && amount > 0 ? [{ name, amount }] : [];
   });
 }
+/** Everything the operator listed that SofizPay does not sell (no price): shown for manual activation only, never sent to the provider. */
+export function lineOnlyOffers(data: unknown, sold: PhoneOffer[]): string[] {
+  const list = data && typeof data === 'object' ? (data as Record<string, unknown>)['offers_unstructured'] : null;
+  if (!Array.isArray(list)) return [];
+  const taken = new Set(sold.map((o) => o.name.toLowerCase()));
+  const seen = new Set<string>();
+  return list.flatMap((item) => {
+    const name = typeof item === 'string' ? item.trim() : '';
+    const key = name.toLowerCase();
+    if (!name || taken.has(key) || seen.has(key)) return [];
+    seen.add(key);
+    return [name];
+  });
+}
 export const phoneOffersSchema = z.object({ phone: z.string().regex(/^0[567]\d{8}$/, 'أدخل رقم هاتف جزائري من 10 أرقام') });

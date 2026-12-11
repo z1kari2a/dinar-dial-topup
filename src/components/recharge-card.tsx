@@ -12,7 +12,7 @@ import { offerName, operatorForPhone, operators, profitFor, quickAmounts, rateFo
 import { cn } from "@/lib/utils";
 
 type Operator = keyof typeof operators;
-type PlanState = { phone: string; loading: boolean; message: string | null; list: { name: string; amount: number }[] };
+type PlanState = { phone: string; loading: boolean; message: string | null; list: { name: string; amount: number }[]; extras: string[] };
 type PlanResult = Omit<PlanState, "phone" | "loading">;
 
 /** Session cache: one request per number, shared by in-flight and finished reads. */
@@ -39,7 +39,7 @@ export function RechargeCard() {
   // Sort once per result and keep a lowercase search key, so typing only filters.
   const sortedPlans = useMemo(() => (plans?.list ?? []).map((p) => ({ ...p, key: `${p.name} ${p.amount}`.toLowerCase() })).sort((a, b) => a.amount - b.amount), [plans?.list]);
   const shownPlans = useMemo(() => { const q = deferredQuery.trim().toLowerCase(); return q ? sortedPlans.filter((p) => p.key.includes(q)) : sortedPlans; }, [sortedPlans, deferredQuery]);
-  const [tab, setTab] = useState<"flexy" | "plans">("flexy");
+  const [tab, setTab] = useState<"flexy" | "plans" | "line">("flexy");
 
   // Prefetch quietly as soon as the number is complete; results for an edited number are ignored.
   useEffect(() => {
@@ -52,13 +52,13 @@ export function RechargeCard() {
       // One quiet automatic retry when the operator does not answer in time.
       job = read()
         .then((r) => (!r.ok && /لم تردّ/.test(r.message ?? "") ? read() : r))
-        .then((r): PlanResult => ({ message: r.ok ? (r.offers.length ? null : "لا توجد عروض لهذا الرقم؛ يمكنه تلقي الفليكسي العادي") : r.message, list: r.ok ? r.offers : [] }))
-        .catch((e): PlanResult => ({ message: e instanceof Error ? e.message : "تعذر جلب العروض", list: [] }));
+        .then((r): PlanResult => ({ message: r.ok ? (r.offers.length ? null : "لا توجد عروض لهذا الرقم؛ يمكنه تلقي الفليكسي العادي") : r.message, list: r.ok ? r.offers : [], extras: r.ok ? r.extras : [] }))
+        .catch((e): PlanResult => ({ message: e instanceof Error ? e.message : "تعذر جلب العروض", list: [], extras: [] }));
       offerCache.set(asked, job);
       // Failed reads are not cached, so the number can be retried later.
       job.then((r) => { if (r.list.length === 0 && r.message && !r.message.startsWith("لا توجد")) offerCache.delete(asked); });
     }
-    setPlans({ phone: asked, loading: true, message: null, list: [] });
+    setPlans({ phone: asked, loading: true, message: null, list: [], extras: [] });
     job.then((r) => { if (live) setPlans({ phone: asked, loading: false, ...r }); });
     return () => { live = false; };
   }, [phone, readOffers, attempt]);
@@ -136,14 +136,46 @@ export function RechargeCard() {
           {errors["phone"] && <p className="mt-1 text-sm text-destructive">{errors["phone"]}</p>}
         </div>
 
-        <div role="tablist" aria-label="نوع الشحن" className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
+        <div role="tablist" aria-label="نوع الشحن" className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1">
           <button type="button" role="tab" aria-selected={tab === "flexy"} onClick={() => { setTab("flexy"); if (isPlan) { setOffer("prepaid"); setAmount(""); } }} className={cn("rounded-xl py-2.5 text-sm font-semibold transition-colors", tab === "flexy" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
             فليكسي عادي
           </button>
           <button type="button" role="tab" aria-selected={tab === "plans"} onClick={() => setTab("plans")} className={cn("rounded-xl py-2.5 text-sm font-semibold transition-colors", tab === "plans" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
             عروض الرقم
           </button>
+          <button type="button" role="tab" aria-selected={tab === "line"} onClick={() => { setTab("line"); if (isPlan) { setOffer("prepaid"); setAmount(""); } }} className={cn("rounded-xl py-2.5 text-sm font-semibold transition-colors", tab === "line" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+            عروض الخط
+          </button>
         </div>
+
+        {tab === "line" && (
+          <div className="rounded-2xl border border-border p-3">
+            {!FULL_PHONE.test(phone) ? (
+              <p className="text-sm text-muted-foreground">يرجى كتابة رقم الهاتف أولاً لعرض باقاته</p>
+            ) : plans?.loading ? (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />جارٍ استخراج عروض الخط...</p>
+            ) : !plans || plans.extras.length === 0 ? (
+              <>
+                <p className="text-sm text-muted-foreground">{plans?.message && plans.list.length === 0 ? plans.message : "لا توجد عروض إضافية على هذا الخط"}</p>
+                {plans?.message && !plans.message.startsWith("لا توجد") && plans.list.length === 0 && (
+                  <button type="button" onClick={() => setAttempt((n) => n + 1)} className="text-sm font-semibold text-primary hover:underline">إعادة المحاولة</button>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="mb-2 rounded-xl bg-warning/10 px-3 py-2 text-xs leading-5">عروض يوفّرها المتعامل على هذا الخط ولا تُشحن آلياً. اشحن للزبون رصيداً عادياً، ثم يفعّلها بنفسه من قائمة الشريحة.</p>
+                <ul aria-label="عروض الخط" className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto rounded-2xl border border-border bg-muted/40 p-2">
+                  {plans.extras.map((name) => (
+                    <li key={name} className={cn("flex min-h-11 items-center justify-center rounded-xl border border-dashed border-s-4 bg-card px-2 py-1.5 text-center", opTone[operator])}>
+                      <span dir="ltr" className="block w-full truncate text-[12px] font-medium leading-tight">{name}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" onClick={() => setTab("flexy")} className="mt-2 text-sm font-semibold text-primary hover:underline">اشحن رصيداً عادياً لتفعيلها</button>
+              </>
+            )}
+          </div>
+        )}
 
         {tab === "plans" && (
           <div className="rounded-2xl border border-border p-3">

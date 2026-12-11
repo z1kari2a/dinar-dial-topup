@@ -146,7 +146,7 @@ export const phoneOffers = createServerFn({method:'POST'}).middleware([requireSu
       if(!customer?.active) throw new Error('حسابك غير مفعّل بعد');
     }
     const {data:allowed}=await db.rpc('consume_api_limit',{_user_id:context.userId,_limit:30});
-    if(!allowed) return {ok:false,message:'طلبات كثيرة؛ انتظر دقيقة ثم حاول مجدداً',offers:[]};
+    if(!allowed) return {ok:false,message:'طلبات كثيرة؛ انتظر دقيقة ثم حاول مجدداً',offers:[],extras:[] as string[]};
     const {lookupPhoneOffers}=await import('./sofizpay.server');
     const result=await lookupPhoneOffers(db,data.phone);
     if(result.ok || isAdmin) return result;
