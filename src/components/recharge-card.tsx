@@ -30,6 +30,7 @@ export function RechargeCard() {
   const readOffers = useServerFn(phoneOffers);
 
   const [attempt, setAttempt] = useState(0);
+  const [planQuery, setPlanQuery] = useState("");
   const [tab, setTab] = useState<"flexy" | "plans">("flexy");
 
   // Prefetch quietly as soon as the number is complete; results for an edited number are ignored.
@@ -39,7 +40,10 @@ export function RechargeCard() {
     let live = true;
     let job = offerCache.get(asked);
     if (!job) {
-      job = readOffers({ data: { phone: asked } })
+      const read = () => readOffers({ data: { phone: asked } });
+      // One quiet automatic retry when the operator does not answer in time.
+      job = read()
+        .then((r) => (!r.ok && /لم تردّ/.test(r.message ?? "") ? read() : r))
         .then((r): PlanResult => ({ message: r.ok ? (r.offers.length ? null : "لا توجد عروض لهذا الرقم؛ يمكنه تلقي الفليكسي العادي") : r.message, list: r.ok ? r.offers : [] }))
         .catch((e): PlanResult => ({ message: e instanceof Error ? e.message : "تعذر جلب العروض", list: [] }));
       offerCache.set(asked, job);
@@ -143,7 +147,10 @@ export function RechargeCard() {
                 )}
                 {plans && plans.list.length > 0 && (
                   <div role="radiogroup" aria-label="عروض الرقم" className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto">
-                    {plans.list.map((p) => (
+                    {plans.list.length > 6 && (
+                      <input type="search" value={planQuery} onChange={(e) => setPlanQuery(e.target.value)} placeholder="ابحث عن باقة أو سعر" aria-label="ابحث في عروض الرقم" className="col-span-2 h-10 rounded-xl border border-input bg-card px-3 text-sm outline-hidden focus:border-ring" />
+                    )}
+                    {[...plans.list].sort((a, b) => a.amount - b.amount).filter((p) => !planQuery.trim() || `${p.name} ${p.amount}`.toLowerCase().includes(planQuery.trim().toLowerCase())).map((p) => (
                       <button key={p.name} type="button" role="radio" aria-checked={offer === p.name} onClick={() => { setOffer(p.name); setAmount(String(p.amount)); }} className={cn("min-w-0 rounded-xl border p-2.5 text-start transition-colors", offer === p.name ? "border-primary bg-primary-soft" : "border-border bg-card hover:bg-muted")}>
                         <span dir="ltr" className="block truncate text-sm font-semibold">{p.name}</span>
                         <span className="text-xs tabular-nums text-muted-foreground">{p.amount} دج</span>
