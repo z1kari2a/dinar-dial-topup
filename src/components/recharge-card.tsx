@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { useState, type FormEvent, type ReactNode } from "react";
-import { Loader2, PackageSearch, PhoneIncoming, Smartphone, Sparkles, Zap } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Loader2, PhoneIncoming, Smartphone, Sparkles, Zap } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { phoneOffers } from "@/lib/sofizpay.functions";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,11 @@ import { cn } from "@/lib/utils";
 
 type Operator = keyof typeof operators;
 type PlanState = { phone: string; loading: boolean; message: string | null; list: { name: string; amount: number }[] };
+type PlanResult = Omit<PlanState, "phone" | "loading">;
+
+/** Session cache: one request per number, shared by in-flight and finished reads. */
+const offerCache = new Map<string, Promise<PlanResult>>();
+const FULL_PHONE = /^0[567]\d{8}$/;
 
 /** The direct recharge frame: number, operator, amount, then one confirmed request. */
 export function RechargeCard() {
@@ -24,17 +29,26 @@ export function RechargeCard() {
   const [plans, setPlans] = useState<PlanState | null>(null);
   const readOffers = useServerFn(phoneOffers);
 
-  async function loadOffers() {
-    if (!/^0[567]\d{8}$/.test(phone)) { setErrors({ phone: "أدخل الرقم كاملاً أولاً" }); return; }
+  const [tab, setTab] = useState<"flexy" | "plans">("flexy");
+
+  // Prefetch quietly as soon as the number is complete; results for an edited number are ignored.
+  useEffect(() => {
+    if (!FULL_PHONE.test(phone)) { setPlans(null); return; }
     const asked = phone;
-    setPlans({ phone: asked, loading: true, message: null, list: [] });
-    try {
-      const r = await readOffers({ data: { phone: asked } });
-      setPlans({ phone: asked, loading: false, message: r.ok ? (r.offers.length ? null : "لا توجد عروض لهذا الرقم؛ يمكنه تلقي الفليكسي العادي") : r.message, list: r.offers });
-    } catch (e) {
-      setPlans({ phone: asked, loading: false, message: e instanceof Error ? e.message : "تعذر جلب العروض", list: [] });
+    let live = true;
+    let job = offerCache.get(asked);
+    if (!job) {
+      job = readOffers({ data: { phone: asked } })
+        .then((r): PlanResult => ({ message: r.ok ? (r.offers.length ? null : "لا توجد عروض لهذا الرقم؛ يمكنه تلقي الفليكسي العادي") : r.message, list: r.ok ? r.offers : [] }))
+        .catch((e): PlanResult => ({ message: e instanceof Error ? e.message : "تعذر جلب العروض", list: [] }));
+      offerCache.set(asked, job);
+      // Failed reads are not cached, so the number can be retried later.
+      job.then((r) => { if (r.list.length === 0 && r.message && !r.message.startsWith("لا توجد")) offerCache.delete(asked); });
     }
-  }
+    setPlans({ phone: asked, loading: true, message: null, list: [] });
+    job.then((r) => { if (live) setPlans({ phone: asked, loading: false, ...r }); });
+    return () => { live = false; };
+  }, [phone, readOffers]);
   const isPlan = offer !== "prepaid";
   const [errors, setErrors] = useState<Record<string, string>>({});
   const rate = mode.rates ? rateFor(Number(amount) || 0, operator, mode.rules ?? [], mode.rates[operator]) : null;
@@ -48,7 +62,7 @@ export function RechargeCard() {
   function typePhone(raw: string) {
     const next = raw.replace(/\D/g, "");
     setPhone(next);
-    if (next !== phone) { setOffer("prepaid"); setPlans(null); }
+    if (next !== phone && isPlan) { setOffer("prepaid"); setAmount(""); }
     const usual = operatorForPhone(next);
     if (usual && operatorForPhone(phone) !== usual) setOperator(usual);
   }
@@ -105,32 +119,38 @@ export function RechargeCard() {
           ))}
         </div>
 
-        <div role="radiogroup" aria-label="نوع العرض" className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
-          <button type="button" role="radio" aria-checked={!isPlan} onClick={() => setOffer("prepaid")} className={cn("rounded-xl py-2.5 text-sm font-semibold transition-colors", !isPlan ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+        <div role="tablist" aria-label="نوع الشحن" className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
+          <button type="button" role="tab" aria-selected={tab === "flexy"} onClick={() => { setTab("flexy"); if (isPlan) { setOffer("prepaid"); setAmount(""); } }} className={cn("rounded-xl py-2.5 text-sm font-semibold transition-colors", tab === "flexy" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
             فليكسي عادي
           </button>
-          {mode.rates
-            ? <Link to="/my/catalog" className="rounded-xl py-2.5 text-center text-sm font-semibold text-muted-foreground hover:text-foreground">العروض</Link>
-            : <Link to="/offers" className="rounded-xl py-2.5 text-center text-sm font-semibold text-muted-foreground hover:text-foreground">العروض</Link>}
+          <button type="button" role="tab" aria-selected={tab === "plans"} onClick={() => setTab("plans")} className={cn("rounded-xl py-2.5 text-sm font-semibold transition-colors", tab === "plans" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+            عروض الرقم
+          </button>
         </div>
 
-        <div className="rounded-2xl border border-border p-3">
-          <Button type="button" variant="outline" onClick={loadOffers} disabled={plans?.loading} className="h-11 w-full rounded-xl">
-            {plans?.loading ? <Loader2 className="size-4 animate-spin" /> : <PackageSearch className="size-4" />}
-            {plans?.loading ? "جارٍ قراءة عروض الرقم… قد يستغرق دقيقة" : "جلب عروض هذا الرقم"}
-          </Button>
-          {plans?.message && <p className="mt-2 text-sm text-muted-foreground">{plans.message}</p>}
-          {plans && plans.list.length > 0 && (
-            <div role="radiogroup" aria-label="عروض الرقم" className="mt-3 grid max-h-72 grid-cols-2 gap-2 overflow-y-auto">
-              {plans.list.map((p) => (
-                <button key={p.name} type="button" role="radio" aria-checked={offer === p.name} onClick={() => { setOffer(p.name); setAmount(String(p.amount)); }} className={cn("min-w-0 rounded-xl border p-2.5 text-start transition-colors", offer === p.name ? "border-primary bg-primary-soft" : "border-border bg-card hover:bg-muted")}>
-                  <span dir="ltr" className="block truncate text-sm font-semibold">{p.name}</span>
-                  <span className="text-xs tabular-nums text-muted-foreground">{p.amount} دج</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        {tab === "plans" && (
+          <div className="rounded-2xl border border-border p-3">
+            {!FULL_PHONE.test(phone) ? (
+              <p className="text-sm text-muted-foreground">يرجى كتابة رقم الهاتف أولاً لعرض باقاته</p>
+            ) : plans?.loading ? (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />جارٍ استخراج عروض الرقم...</p>
+            ) : (
+              <>
+                {plans?.message && <p className="text-sm text-muted-foreground">{plans.message}</p>}
+                {plans && plans.list.length > 0 && (
+                  <div role="radiogroup" aria-label="عروض الرقم" className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto">
+                    {plans.list.map((p) => (
+                      <button key={p.name} type="button" role="radio" aria-checked={offer === p.name} onClick={() => { setOffer(p.name); setAmount(String(p.amount)); }} className={cn("min-w-0 rounded-xl border p-2.5 text-start transition-colors", offer === p.name ? "border-primary bg-primary-soft" : "border-border bg-card hover:bg-muted")}>
+                        <span dir="ltr" className="block truncate text-sm font-semibold">{p.name}</span>
+                        <span className="text-xs tabular-nums text-muted-foreground">{p.amount} دج</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
 
         <div>
           <label htmlFor="amount" className="sr-only">المبلغ بالدينار</label>
@@ -150,7 +170,7 @@ export function RechargeCard() {
           )}
         </div>
 
-        {!isPlan && shortcuts.length > 0 && (
+        {tab === "flexy" && shortcuts.length > 0 && (
           <div className="grid grid-cols-4 gap-2">
             {shortcuts.map((value) => (
               <button key={value} type="button" onClick={() => setAmount(String(value))} className={cn("rounded-2xl border py-2.5 text-sm font-semibold tabular-nums transition-colors", Number(amount) === value ? "border-primary bg-primary-soft text-accent-foreground" : "border-border bg-card hover:bg-muted")}>
