@@ -72,7 +72,7 @@ function Dashboard() {
               <p className="text-xs text-muted-foreground">رصيد المحفظة</p>
               <p className="text-xl font-bold tabular-nums" aria-live="polite">
                 {wallet.data?.ok && wallet.data.amount !== null
-                  ? <><span dir="ltr">{new Intl.NumberFormat("fr-DZ", { maximumFractionDigits: 7 }).format(wallet.data.amount)}</span> <span className="text-xs font-normal text-muted-foreground">{wallet.data.currency}</span></>
+                  ? <><span dir="ltr">{new Intl.NumberFormat("fr-DZ", { maximumFractionDigits: 7 }).format(wallet.data.amount)}</span> <span className="text-xs font-normal text-muted-foreground">دج</span></>
                   : <span className="text-sm text-muted-foreground">{wallet.isFetching ? "جارٍ جلب الرصيد…" : "تعذر جلب الرصيد"}</span>}
               </p>
             </div>
