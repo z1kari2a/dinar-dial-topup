@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Loader2, PhoneIncoming, Smartphone, Sparkles, Zap } from "lucide-react";
+import { ChevronDown, Loader2, PhoneIncoming, Sparkles, Zap } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { phoneOffers } from "@/lib/sofizpay.functions";
 import { Button } from "@/components/ui/button";
-import { Mono, OperatorMark } from "@/components/status-badge";
+import { BrandLogo } from "@/components/brand-logos";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Mono } from "@/components/status-badge";
 import { OrderConfirm, OrderNotice, useOrderFlow } from "@/components/order-flow";
 import { offerName, operatorForPhone, operators, profitFor, quickAmounts, rateFor, rechargeSchema } from "@/lib/sofizpay";
 import { cn } from "@/lib/utils";
@@ -15,6 +17,8 @@ type PlanResult = Omit<PlanState, "phone" | "loading">;
 
 /** Session cache: one request per number, shared by in-flight and finished reads. */
 const offerCache = new Map<string, Promise<PlanResult>>();
+/** Offer cards carry their network colour on the leading edge. */
+const opTone: Record<Operator, string> = { mobilis: "border-op-mobilis/40 border-s-op-mobilis", djezzy: "border-op-djezzy/40 border-s-op-djezzy", ooredoo: "border-op-ooredoo/40 border-s-op-ooredoo" };
 const FULL_PHONE = /^0[567]\d{8}$/;
 
 /** The direct recharge frame: number, operator, amount, then one confirmed request. */
@@ -112,20 +116,24 @@ export function RechargeCard() {
         <div>
           <label htmlFor="phone" className="sr-only">رقم الهاتف</label>
           <div className={cn("flex h-14 items-center gap-3 rounded-2xl border border-input bg-card px-4 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25", errors["phone"] && "border-destructive")}>
-            <Smartphone className="size-5 shrink-0 text-muted-foreground" />
+            <DropdownMenu dir="rtl">
+              <DropdownMenuTrigger type="button" aria-label={`الشبكة: ${operators[operator]} (تغيير)`} className="-ms-2 flex shrink-0 items-center gap-1 rounded-xl p-1 hover:bg-muted">
+                <BrandLogo name={operator} decorative eager className="size-9 rounded-xl" />
+                <ChevronDown className="size-4 text-muted-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {(Object.keys(operators) as Operator[]).map((value) => (
+                  <DropdownMenuItem key={value} onSelect={() => setOperator(value)} className={cn("gap-2", operator === value && "bg-muted font-semibold")}>
+                    <BrandLogo name={value} decorative className="size-7 rounded-lg" />
+                    {operators[value]}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <input id="phone" dir="ltr" inputMode="numeric" autoComplete="off" maxLength={10} value={phone} onChange={(e) => typePhone(e.target.value)} placeholder="0XXXXXXXXX" aria-invalid={!!errors["phone"]} className="min-w-0 flex-1 bg-transparent font-mono text-lg tracking-wider outline-hidden placeholder:text-muted-foreground/50" />
             <span dir="ltr" className="shrink-0 text-xs tabular-nums text-muted-foreground">{phone.length}/10</span>
           </div>
           {errors["phone"] && <p className="mt-1 text-sm text-destructive">{errors["phone"]}</p>}
-        </div>
-
-        <div role="radiogroup" aria-label="شركة الاتصال" className="grid grid-cols-3 gap-2">
-          {(Object.keys(operators) as Operator[]).map((value) => (
-            <button key={value} type="button" role="radio" aria-checked={operator === value} onClick={() => setOperator(value)} className={cn("flex items-center justify-center gap-2 rounded-2xl border px-2 py-2 text-sm font-medium transition-colors", operator === value ? "border-primary bg-primary-soft text-accent-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted")}>
-              <OperatorMark operator={value} className="size-8 rounded-xl text-xs" />
-              {operators[value]}
-            </button>
-          ))}
         </div>
 
         <div role="tablist" aria-label="نوع الشحن" className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1">
@@ -156,7 +164,7 @@ export function RechargeCard() {
                     )}
                     {shownPlans.length === 0 && <p className="col-span-2 text-sm text-muted-foreground">لا توجد باقة تطابق البحث</p>}
                     {shownPlans.map((p) => (
-                      <button key={p.name} type="button" role="radio" aria-checked={offer === p.name} onClick={() => { setOffer(p.name); setAmount(String(p.amount)); }} className={cn("flex min-h-12 min-w-0 flex-col items-center justify-center rounded-xl border px-2 py-1.5 text-center shadow-xs transition-colors", offer === p.name ? "border-primary bg-primary-soft ring-2 ring-primary/30" : "border-border bg-card hover:bg-muted")}>
+                      <button key={p.name} type="button" role="radio" aria-checked={offer === p.name} onClick={() => { setOffer(p.name); setAmount(String(p.amount)); }} className={cn("flex min-h-12 min-w-0 flex-col items-center justify-center rounded-xl border border-s-4 px-2 py-1.5 text-center shadow-xs transition-colors", opTone[operator], offer === p.name ? "bg-primary-soft ring-2 ring-primary/40" : "bg-card hover:bg-muted")}>
                         <span dir="ltr" className="block w-full truncate text-[13px] font-semibold leading-tight">{p.name}</span>
                         <span className="text-[11px] tabular-nums text-muted-foreground"><span dir="ltr">{p.amount}</span> دج</span>
                       </button>
@@ -203,10 +211,12 @@ export function RechargeCard() {
           </Link>
         )}
 
-        <Button type="submit" size="lg" disabled={flow.busy || !s} className="h-14 w-full rounded-2xl text-base font-bold">
+        <div className="sticky bottom-24 z-20 -mx-1 rounded-3xl bg-card/90 p-1 backdrop-blur-md md:static md:bg-transparent md:p-0">
+        <Button type="submit" size="lg" disabled={flow.busy || !s} className="h-14 w-full rounded-2xl text-base font-bold shadow-lg md:shadow-none">
           <Zap className="size-5" />
-          إرسال التعبئة
+          إرسال التعبئة{Number(amount) > 0 && <span className="font-normal tabular-nums">· <span dir="ltr">{Number(amount)}</span> دج</span>}
         </Button>
+        </div>
       </form>
 
       <OrderConfirm
