@@ -29,6 +29,7 @@ export function RechargeCard() {
   const [plans, setPlans] = useState<PlanState | null>(null);
   const readOffers = useServerFn(phoneOffers);
 
+  const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState<"flexy" | "plans">("flexy");
 
   // Prefetch quietly as soon as the number is complete; results for an edited number are ignored.
@@ -48,7 +49,7 @@ export function RechargeCard() {
     setPlans({ phone: asked, loading: true, message: null, list: [] });
     job.then((r) => { if (live) setPlans({ phone: asked, loading: false, ...r }); });
     return () => { live = false; };
-  }, [phone, readOffers]);
+  }, [phone, readOffers, attempt]);
   const isPlan = offer !== "prepaid";
   const [errors, setErrors] = useState<Record<string, string>>({});
   const rate = mode.rates ? rateFor(Number(amount) || 0, operator, mode.rules ?? [], mode.rates[operator]) : null;
@@ -137,6 +138,9 @@ export function RechargeCard() {
             ) : (
               <>
                 {plans?.message && <p className="text-sm text-muted-foreground">{plans.message}</p>}
+                {plans?.message && !plans.message.startsWith("لا توجد") && plans.list.length === 0 && (
+                  <button type="button" onClick={() => setAttempt((n) => n + 1)} className="text-sm font-semibold text-primary hover:underline">إعادة المحاولة</button>
+                )}
                 {plans && plans.list.length > 0 && (
                   <div role="radiogroup" aria-label="عروض الرقم" className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto">
                     {plans.list.map((p) => (

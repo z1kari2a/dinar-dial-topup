@@ -113,7 +113,11 @@ export async function settle(db:DB,tx:Transaction) {
 /** Live offers this exact number can buy, read from the operator (up to ~60 s for Djezzy and Ooredoo). */
 export async function lookupPhoneOffers(db:DB,phone:string) {
   const r=await provider(db,'/services/get-phone-offers','GET',{phone},null,false,{auth:'none',baseUrl:'https://www.sofizpay.com',stream:true,timeoutMs:70000});
-  if(!r.ok) return {ok:false as const,message:r.message??'تعذر جلب العروض',offers:[] as PhoneOffer[]};
+  if(!r.ok) {
+    // The operator's offer service sometimes does not answer in time (e.g. "Request timeout - no response received from WebSocket").
+    const busy=/timeout|websocket|انتهاء المهلة|انقطاع/i.test(r.message??'');
+    return {ok:false as const,message:busy?'شبكة المتعامل لم تردّ في الوقت المحدد؛ أعد المحاولة بعد قليل':'تعذر جلب عروض هذا الرقم الآن؛ أعد المحاولة',offers:[] as PhoneOffer[]};
+  }
   return {ok:true as const,message:null,offers:phoneOffersFrom(r.body)};
 }
 export type OrderInput={internalId:string;phone:string;operator:string;amount:number;offer:string;serviceType?:'phone'|'internet'|'game'|'bill';targetField?:'phone'|'playerId';extraFields?:Record<string,unknown>};
