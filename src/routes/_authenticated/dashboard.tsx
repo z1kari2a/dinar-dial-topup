@@ -64,28 +64,20 @@ function Dashboard() {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
       <h1 className="sr-only">الرئيسية</h1>
       <div className="min-w-0 space-y-4">
-        <section className="frame overflow-hidden">
-          <div className="h-1.5 bg-primary" />
-          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-4">
-            <span className="inline-flex size-11 items-center justify-center rounded-full bg-primary-soft text-primary"><Wallet className="size-5" /></span>
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">رصيد المحفظة</p>
-              <p className="text-xl font-bold tabular-nums" aria-live="polite">
-                {wallet.data?.ok && wallet.data.amount !== null
-                  ? <><span dir="ltr">{new Intl.NumberFormat("fr-DZ", { maximumFractionDigits: 7 }).format(wallet.data.amount)}</span> <span className="text-xs font-normal text-muted-foreground">دج</span></>
-                  : <span className="text-sm text-muted-foreground">{wallet.isFetching ? "جارٍ جلب الرصيد…" : "تعذر جلب الرصيد"}</span>}
-              </p>
-            </div>
-            <Link to="/connection" className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${connection.tone}`}>
-              <PlugZap className="size-3.5" />
-              {connection.text}
-            </Link>
+        <section className="frame grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-4 py-3">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Wallet className="size-3.5" />رصيد المحفظة</p>
+            <p className="truncate text-lg font-bold tabular-nums" aria-live="polite" title={wallet.data?.ok ? `آخر تحديث: ${dateText(wallet.data.checkedAt)}` : wallet.data?.message}>
+              {wallet.data?.ok && wallet.data.amount !== null
+                ? <><span dir="ltr">{new Intl.NumberFormat("fr-DZ", { maximumFractionDigits: 7 }).format(wallet.data.amount)}</span> <span className="text-xs font-normal text-muted-foreground">دج</span></>
+                : <span className="text-sm text-muted-foreground">{wallet.isFetching ? "جارٍ جلب الرصيد…" : "تعذر جلب الرصيد"}</span>}
+            </p>
           </div>
-          <div className="flex items-center justify-between gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground">
-            <p>{wallet.data?.ok ? `آخر تحديث للرصيد: ${dateText(wallet.data.checkedAt)}` : wallet.data?.message ?? (wallet.isFetching ? "جارٍ الاتصال بالمحفظة" : "تعذر تحديث الرصيد؛ حاول مجدداً")}</p>
-            <Button variant="ghost" size="icon" aria-label="تحديث رصيد المحفظة" title="تحديث رصيد المحفظة" disabled={wallet.isFetching} onClick={() => void wallet.refetch()}><RefreshCw className={`size-4 ${wallet.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`} /></Button>
-          </div>
-          <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">آخر اتصال: {lastContact.data ? `${dateText(lastContact.data.created_at)} (${lastContact.data.success ? "نجح" : "فشل"})` : "—"}</p>
+          <Link to="/connection" title={lastContact.data ? `آخر اتصال: ${dateText(lastContact.data.created_at)}` : undefined} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${connection.tone}`}>
+            <PlugZap className="size-3.5" />
+            {connection.text}
+          </Link>
+          <Button variant="outline" size="icon" className="shrink-0 rounded-full" aria-label="تحديث رصيد المحفظة" title="تحديث رصيد المحفظة" disabled={wallet.isFetching} onClick={() => void wallet.refetch()}><RefreshCw className={`size-4 ${wallet.isFetching ? "animate-spin motion-reduce:animate-none" : ""}`} /></Button>
         </section>
 
         <RechargePanel />

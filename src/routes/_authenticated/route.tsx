@@ -3,6 +3,7 @@ import { Activity, Blocks, Gamepad2, History, Home, Layers, LogOut, Menu, PlugZa
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { errorText, useAdminData } from "@/lib/admin-client";
@@ -43,11 +44,22 @@ const customerNav = [
 
 /** Phone tab bar: the home screen (with direct recharge) sits in the middle. */
 const tabs = [
-  { to: "/settings", label: "الإعدادات", icon: Settings },
-  { to: "/customers", label: "العملاء", icon: Users },
   { to: "/dashboard", label: "الرئيسية", icon: Home },
+  { to: "/customers", label: "العملاء", icon: Users },
+  { to: "/recharge", label: "الشحن", icon: Smartphone },
   { to: "/transactions", label: "العمليات", icon: History },
   { to: "/offers", label: "العروض", icon: Sparkles },
+] as const;
+
+/** Everything else lives in the profile menu so the phone header stays clean. */
+const profileMenu = [
+  { to: "/settings", label: "إعدادات API", icon: Settings },
+  { to: "/integration", label: "SofizPay Integration", icon: Blocks },
+  { to: "/bills", label: "الفواتير", icon: Receipt },
+  { to: "/categories", label: "الفئات والنسب", icon: Layers },
+  { to: "/merchant", label: "إدارة التاجر", icon: Store },
+  { to: "/logs", label: "سجل الاتصالات", icon: ScrollText },
+  { to: "/connection", label: "اختبار الاتصال", icon: PlugZap },
 ] as const;
 
 function AdminLayout() {
@@ -195,42 +207,45 @@ function AdminLayout() {
             <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Activity className="size-4.5" /></span>
             <span className="truncate font-bold">{brand.name}</span>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <Link to="/categories" aria-label="الفئات والنسب" className="inline-flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" activeProps={{ className: "!text-primary bg-primary-soft" }}>
-              <Layers className="size-5" />
-            </Link>
-            <Link to="/logs" aria-label="سجل الاتصالات" className="inline-flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" activeProps={{ className: "!text-primary bg-primary-soft" }}>
-              <ScrollText className="size-5" />
-            </Link>
-            <Link to="/integration" aria-label="SofizPay Integration" className="inline-flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" activeProps={{ className: "!text-primary bg-primary-soft" }}>
-              <Blocks className="size-5" />
-            </Link>
-            <button onClick={signOut} aria-label="تسجيل الخروج" className="inline-flex size-10 items-center justify-center rounded-full text-muted-foreground hover:bg-muted">
-              <LogOut className="size-5" />
-            </button>
-            <span aria-hidden dir="ltr" className="inline-flex size-10 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary">{initials}</span>
-          </div>
+          <DropdownMenu dir="rtl">
+            <DropdownMenuTrigger aria-label="الملف الشخصي" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary ring-offset-2 focus-visible:ring-2 focus-visible:ring-ring">
+              <span dir="ltr">{initials}</span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuLabel className="truncate font-normal text-muted-foreground" dir="ltr">{user.email}</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {profileMenu.map(({ to, label, icon: Icon }) => (
+                <DropdownMenuItem key={to} asChild><Link to={to} className="gap-2"><Icon className="size-4" />{label}</Link></DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void signOut()} className="gap-2 text-destructive focus:text-destructive"><LogOut className="size-4" />تسجيل الخروج</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </header>
 
-        <main className="px-4 pt-5 pb-28 md:px-8 md:py-8">
+        <main className="px-4 pt-5 pb-32 md:px-8 md:py-8">
           <div className="mx-auto max-w-5xl">
             <Outlet />
           </div>
         </main>
       </div>
 
-      <nav aria-label="التنقل السريع" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-        {tabs.map(({ to, label, icon: Icon }) => (
-          <Link
-            key={to}
-            to={to}
-            className="relative flex flex-col items-center gap-1 py-2.5 text-xs text-muted-foreground"
-            activeProps={{ className: "!text-primary font-semibold before:absolute before:inset-x-5 before:top-0 before:h-0.5 before:rounded-full before:bg-primary" }}
-          >
-            <Icon className="size-5.5" />
-            {label}
-          </Link>
-        ))}
+      <nav aria-label="التنقل السريع" className="fixed inset-x-3 bottom-3 z-30 mb-[env(safe-area-inset-bottom)] rounded-3xl border bg-card/95 shadow-lg backdrop-blur-md md:hidden">
+        <div className="grid grid-cols-5 items-end">
+          {tabs.map(({ to, label, icon: Icon }) =>
+            to === "/recharge" ? (
+              <Link key={to} to={to} aria-label={label} className="flex flex-col items-center gap-1 pb-2 text-xs font-semibold text-primary">
+                <span className="-mt-6 inline-flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background"><Icon className="size-6" /></span>
+                {label}
+              </Link>
+            ) : (
+              <Link key={to} to={to} className="flex flex-col items-center gap-1 py-2.5 text-xs text-muted-foreground" activeProps={{ className: "!text-primary font-semibold" }}>
+                <Icon className="size-5" />
+                {label}
+              </Link>
+            ),
+          )}
+        </div>
       </nav>
     </div>
   );

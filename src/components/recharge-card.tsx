@@ -187,9 +187,9 @@ export function RechargeCard() {
         </div>
 
         {tab === "flexy" && shortcuts.length > 0 && (
-          <div className="grid grid-cols-4 gap-2">
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [&>*]:shrink-0">
             {shortcuts.map((value) => (
-              <button key={value} type="button" onClick={() => setAmount(String(value))} className={cn("rounded-2xl border py-2.5 text-sm font-semibold tabular-nums transition-colors", Number(amount) === value ? "border-primary bg-primary-soft text-accent-foreground" : "border-border bg-card hover:bg-muted")}>
+              <button key={value} type="button" onClick={() => setAmount(String(value))} className={cn("rounded-full border px-4 py-2 text-sm font-semibold tabular-nums transition-colors", Number(amount) === value ? "border-primary bg-primary-soft text-accent-foreground" : "border-border bg-card hover:bg-muted")}>
                 {value}
               </button>
             ))}
